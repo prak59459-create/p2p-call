@@ -289,13 +289,12 @@ final class CallManager: NSObject, ObservableObject {
         }
         // ICE 収集の完了を最大 3 秒待つ
         if pc.iceGatheringState != .complete {
-            await withTaskGroup(of: Void.self) { g in
-                g.addTask { @MainActor in await withCheckedContinuation { c in self.gatherWaiters.append(c) } }
-                g.addTask { try? await Task.sleep(nanoseconds: 3_000_000_000) }
-                await g.next()
-                g.cancelAll()
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                gatherWaiters.append(c)
+                // 収集完了の通知が来なくても 3 秒で先へ進む
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.flushGatherWaiters() }
+                if pc.iceGatheringState == .complete { flushGatherWaiters() }
             }
-            flushGatherWaiters()
         }
         return pc.localDescription?.sdp ?? munged.sdp
     }
