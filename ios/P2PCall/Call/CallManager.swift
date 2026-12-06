@@ -30,6 +30,9 @@ final class CallManager: NSObject, ObservableObject {
     @Published private(set) var muted = false
     @Published private(set) var speaker = false
 
+    /// 処理の進み具合(自動テストのログ用)
+    var trace: ((String) -> Void)?
+
     /// p2pcall://incoming で開かれた直後は、届いた着信に自動で応答する(通知タップ = 応答の意思)
     var answerNextIncomingUntil: Date?
 
@@ -75,8 +78,11 @@ final class CallManager: NSObject, ObservableObject {
             signaling.connect()
             guard await signaling.awaitOnline(10) else { return fail("server_unreachable", "サーバーにつながりません", .offline) }
             do {
+                trace?("call: createPeer")
                 try await createPeer()
+                trace?("call: createOffer")
                 let sdp = try await createLocal(offer: true, iceRestart: false)
+                trace?("call: send offer (\(sdp.count) bytes)")
                 signaling.send("call.offer", ["callId": callId, "sdp": sdp, "name": store.myName], store: true, ttl: 60, push: "call")
                 startTimeout(callId, seconds: Double(settings.network.connectTimeoutSec) + 30, reason: .noAnswer)
             } catch {
@@ -233,6 +239,7 @@ final class CallManager: NSObject, ObservableObject {
         try? audioSession.setConfiguration(cfgAudio, active: true)
         audioSession.unlockForConfiguration()
 
+        trace?("peer: audio session configured")
         var servers: [RTCIceServer] = []
         if !s.network.stunUrls.isEmpty { servers.append(RTCIceServer(urlStrings: s.network.stunUrls)) }
         if s.network.turnEnabled {
@@ -243,6 +250,7 @@ final class CallManager: NSObject, ObservableObject {
                 }
             }
         }
+        trace?("peer: ice servers \(servers.count)")
         let config = RTCConfiguration()
         config.iceServers = servers
         config.sdpSemantics = .unifiedPlan
@@ -283,10 +291,12 @@ final class CallManager: NSObject, ObservableObject {
             }
             if offer { pc.offer(for: c, completionHandler: done) } else { pc.answer(for: c, completionHandler: done) }
         }
+        trace?("local: created \(offer ? "offer" : "answer")")
         let munged = RTCSessionDescription(type: desc.type, sdp: SdpUtil.setOpusBitrate(desc.sdp, settings.effectiveBitrate))
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             pc.setLocalDescription(munged) { e in if let e { cont.resume(throwing: e) } else { cont.resume() } }
         }
+        trace?("local: set, gathering=\(pc.iceGatheringState.rawValue)")
         // ICE 収集の完了を最大 3 秒待つ
         if pc.iceGatheringState != .complete {
             await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
@@ -315,6 +325,7 @@ final class CallManager: NSObject, ObservableObject {
     }
 
     fileprivate func onIce(_ s: RTCIceConnectionState) {
+        trace?("ice state \(s.rawValue)")
         switch s {
         case .connected, .completed:
             timeoutTask?.cancel()

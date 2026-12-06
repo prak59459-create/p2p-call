@@ -40,6 +40,7 @@ enum E2ETestMode {
 
     static func run(_ model: AppModel, _ pairURL: String) async {
         out("start")
+        model.calls.trace = { out("trace \($0)") }
         do {
             let p = try await post("\(pairURL)/pair", ["pub": Identity.signPub, "role": "admin"])
             let pairId = p["pairId"] as! String, server = p["server"] as! String, peerPub = p["peerSignPub"] as! String
