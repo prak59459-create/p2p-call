@@ -1,0 +1,15 @@
+node_modules/
+.wrangler/
+.dev.vars
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+android/app/google-services.json
+*.keystore
+*.jks
+ios/*.xcodeproj
+ios/build/
+DerivedData/
+.DS_Store

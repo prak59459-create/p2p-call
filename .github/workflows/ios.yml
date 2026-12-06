@@ -1,0 +1,43 @@
+name: iOS
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Unit tests(暗号の互換テスト)
+        run: |
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcodebuild test -project P2PCall.xcodeproj -scheme P2PCall -destination "id=$SIM" CODE_SIGNING_ALLOWED=NO | tail -40
+          exit ${PIPESTATUS[0]}
+      # AltStore で署名し直すため、ここでは署名しない IPA を作る
+      - name: Build unsigned IPA
+        run: |
+          xcodebuild -project P2PCall.xcodeproj -scheme P2PCall -configuration Release -sdk iphoneos \
+            -destination generic/platform=iOS -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          test ${PIPESTATUS[0]} -eq 0
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/P2PCall.app Payload/
+          zip -qr P2PCall.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2pcall-ios-ipa
+          path: ios/P2PCall.ipa
