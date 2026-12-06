@@ -4,14 +4,15 @@ import Security
 
 /// Keychain の小さなラッパー
 enum Keychain {
-    static func set(_ key: String, _ data: Data) {
+    @discardableResult
+    static func set(_ key: String, _ data: Data) -> Bool {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key,
                                 kSecAttrService as String: "app.p2pcall"]
         SecItemDelete(q as CFDictionary)
         var add = q
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 
     static func get(_ key: String) -> Data? {
@@ -133,10 +134,13 @@ final class Store: ObservableObject {
         ud.set(try? JSONEncoder().encode(v), forKey: k)
     }
 
-    var key: SymmetricKey? { Keychain.get("e2e").map { SymmetricKey(data: $0) } }
+    /// Keychain が使えない場合(署名なしビルドなど)でも起動中は動くよう、メモリにも持つ
+    private var memKey: SymmetricKey?
+    var key: SymmetricKey? { memKey ?? Keychain.get("e2e").map { SymmetricKey(data: $0) } }
 
     func savePairing(_ p: Pairing, key: SymmetricKey) {
-        Keychain.set("e2e", key.withUnsafeBytes { Data($0) })
+        memKey = key
+        if !Keychain.set("e2e", key.withUnsafeBytes { Data($0) }) { addError("keychain", "鍵を Keychain に保存できませんでした") }
         ud.set(0, forKey: "sendN")
         ud.set(0, forKey: "recvN")
         pairing = p
@@ -144,6 +148,7 @@ final class Store: ObservableObject {
     }
 
     func replaceKey(_ key: SymmetricKey) {
+        memKey = key
         Keychain.set("e2e", key.withUnsafeBytes { Data($0) })
     }
 
@@ -155,6 +160,7 @@ final class Store: ObservableObject {
     var pendingKey: SymmetricKey? { Keychain.get("e2e.pending").map { SymmetricKey(data: $0) } }
 
     func clearPairing() {
+        memKey = nil
         Keychain.delete("e2e")
         Keychain.delete("e2e.pending")
         Identity.reset()

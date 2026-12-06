@@ -28,6 +28,7 @@ kill $APP 2>/dev/null || true
 xcrun simctl spawn "$UDID" log show --last 10m --predicate 'process == "P2PCall"' --style compact > $OUT/oslog.txt 2>&1 || true
 
 cat $OUT/peer.log
+echo "---- server log"; grep -vE "^\s*$" $OUT/wrangler.log | tail -40
 grep -E "P2PCALL_E2E" $OUT/app.log || tail -50 $OUT/app.log
 grep -iE "audio|webrtc|error" $OUT/oslog.txt | tail -60 || true
 

@@ -24,6 +24,7 @@ adb shell am instrument -w -r -e pairUrl http://10.0.2.2:8800 \
 
 wait $PEER; PEER_RC=$?
 cat $OUT/peer.log
+echo "---- server log"; grep -vE "^\s*$" $OUT/wrangler.log | tail -40
 grep -E "P2PCALL_E2E|Call +:|WebRTC|AudioRecord|Signaling" $OUT/logcat.txt | tail -80 > $OUT/logcat-filtered.txt || true
 cat $OUT/logcat-filtered.txt
 

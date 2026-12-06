@@ -51,7 +51,8 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           brew install xcodegen && xcodegen generate
           xcodebuild -project P2PCall.xcodeproj -scheme P2PCall -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build | tail -20
           test ${PIPESTATUS[0]} -eq 0
       - name: Simulator で通話
         run: ./e2e/run-ios.sh
