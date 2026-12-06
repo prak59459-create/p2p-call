@@ -21,21 +21,17 @@ android {
         versionName = "1.0.0"
     }
 
+    // 署名鍵: 環境変数 ANDROID_KEYSTORE_PATH があればそれを使う(上書き更新できるよう毎回同じ鍵が必要)。
+    // 無い場合は debug 鍵で署名する(CI では毎回鍵が変わるため、更新時はアンインストールが必要)。
+    val ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+    val hasReleaseKey = ksPath != null && file(ksPath).exists()
     signingConfigs {
-        // CI では環境変数の鍵、無ければ debug 鍵で署名する
-        create("release") {
-            val ks = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (ks != null && file(ks).exists()) {
-                storeFile = file(ks)
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(ksPath!!)
                 storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-            } else {
-                val debug = getByName("debug")
-                storeFile = debug.storeFile
-                storePassword = debug.storePassword
-                keyAlias = debug.keyAlias
-                keyPassword = debug.keyPassword
             }
         }
     }
@@ -43,7 +39,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
     compileOptions {
