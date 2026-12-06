@@ -19,15 +19,16 @@ iPhone(管理側 = `admin`)と Pixel 4(通話側 = `client`)、シグナリン�
 - サービス UUID `6b3f0001-8f2a-4c1e-9a77-2f0c5e1a0001`
 - キャラクタリスティック
   - `...0002` client→admin(Read): client の Hello JSON
-  - `...0003` admin→client(Write): admin の Hello JSON
-  - `...0004` client→admin(Read): 確認結果 `{"ok":true}` / `{"ok":false}`
+  - `...0003` admin→client(Write): admin の Hello JSON(長いので Prepared Write になる)
 - Hello JSON: `{"v":1,"role":"admin|client","name":"表示名","signPub":"..","ephPub":"..","nonce":"<16byte b64url>"}`
+  - admin の Hello には `"server":"https://..."`(シグナリングサーバーの URL)も入れる。Pixel 側で URL を入力しなくて済むようにするため。
   - `ephPub` はこのペアリング専用の使い捨て ECDH P-256 公開鍵(非圧縮 65 byte)。
 - 記録 `T = "p2pcall-v1" ‖ A.signPub ‖ A.ephPub ‖ A.nonce ‖ C.signPub ‖ C.ephPub ‖ C.nonce`(A=admin, C=client、各値はデコードした生バイト)
 - 確認コード: `uint32_be(SHA-256("sas" ‖ T)[0..4]) mod 1000000` を 6 桁ゼロ詰めで両端末に表示。両方でユーザーが「一致」を押した場合だけ登録に進む。BLE で見つかっただけでは信頼しない。
 - `K = HKDF-SHA256(ikm = ECDH(eph), salt = SHA-256(T), info = "p2pcall-v1-e2e", L = 32)`
 - `pairId = hex(SHA-256("pair" ‖ T))[0..32]`
 - 使い捨て ECDH 鍵はペアリング後に破棄する。
+- 各端末は自分の利用者が「一致」を押した後で 3.1 の登録を行う。相手側の登録が済んだかは登録 API の `peerRegistered`、または WebSocket 接続後の `peer` 通知で分かる。
 
 ## 3. サーバー API
 
