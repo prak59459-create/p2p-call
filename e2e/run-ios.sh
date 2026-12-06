@@ -31,6 +31,7 @@ cat $OUT/peer.log
 grep -E "P2PCALL_E2E" $OUT/app.log || tail -50 $OUT/app.log
 grep -iE "audio|webrtc|error" $OUT/oslog.txt | tail -60 || true
 
+pkill -f "wrangler dev" 2>/dev/null; pkill -f workerd 2>/dev/null
 APP_OK=0; grep -q "P2PCALL_E2E DONE ok=true" $OUT/app.log && APP_OK=1
 echo "app_test_ok=$APP_OK peer_rc=$PEER_RC"
 [ $APP_OK = 1 ] && [ $PEER_RC = 0 ]

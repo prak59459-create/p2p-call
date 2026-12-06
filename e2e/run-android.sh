@@ -11,6 +11,8 @@ adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
 adb logcat -v time > $OUT/logcat.txt 2>&1 &
+LOGCAT=$!
+adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard || true
 
 node e2e/peer.mjs --server http://127.0.0.1:8799 --app-server http://10.0.2.2:8799 --role admin \
   --result $OUT/peer-result.json > $OUT/peer.log 2>&1 &
@@ -25,6 +27,7 @@ cat $OUT/peer.log
 grep -E "P2PCALL_E2E|Call +:|WebRTC|AudioRecord|Signaling" $OUT/logcat.txt | tail -80 > $OUT/logcat-filtered.txt || true
 cat $OUT/logcat-filtered.txt
 
+kill $LOGCAT 2>/dev/null; pkill -f "wrangler dev" 2>/dev/null; pkill -f workerd 2>/dev/null
 APP_OK=0; grep -q "^OK (1 test)" $OUT/instrument.txt && APP_OK=1
 echo "app_test_ok=$APP_OK peer_rc=$PEER_RC"
 [ $APP_OK = 1 ] && [ $PEER_RC = 0 ]

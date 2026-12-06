@@ -2,7 +2,6 @@ package app.p2pcall.client
 
 import android.os.Bundle
 import android.util.Log
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -83,7 +82,8 @@ class CallE2ETest {
             app.store.myName = "エミュレータ"
             app.store.savePairing(Pairing(pairId, server, p.getString("peerName"), peerPub, Crypto.unb64u(p.getString("key"))))
         }
-        ActivityScenario.launch(MainActivity::class.java)
+        // 画面を前面に出す(マイク使用のため)。ActivityScenario は singleTask と相性が悪いので通常の起動を使う
+        app.startActivity(android.content.Intent(app, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         until("signaling online", 30_000) { app.signaling.state.value == LinkState.ONLINE }
 
         // ---- A: アプリから発信
