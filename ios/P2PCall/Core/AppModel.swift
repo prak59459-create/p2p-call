@@ -19,6 +19,7 @@ final class AppModel: ObservableObject {
         calls = CallManager(store: store, signaling: signaling)
         signaling.onMessage = { [weak self] m in self?.onMessage(m) }
         signaling.onEvent = { [weak self] e in self?.onEvent(e) }
+        E2ETestMode.runIfRequested(self)
     }
 
     private func onMessage(_ m: PeerMessage) {

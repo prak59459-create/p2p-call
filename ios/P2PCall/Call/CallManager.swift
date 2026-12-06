@@ -142,6 +142,22 @@ final class CallManager: NSObject, ObservableObject {
         s.unlockForConfiguration()
     }
 
+    /// 送受信した音声パケット数・バイト数(通話品質の確認・自動テスト用)
+    func statsSnapshot() async -> [String: Int] {
+        guard let pc else { return [:] }
+        return await withCheckedContinuation { c in
+            pc.statistics { report in
+                var out: [String: Int] = [:]
+                for s in report.statistics.values where (s.values["kind"] as? String) == "audio" {
+                    let keys: [String] = s.type == "inbound-rtp" ? ["packetsReceived", "bytesReceived", "packetsLost"]
+                        : s.type == "outbound-rtp" ? ["packetsSent", "bytesSent"] : []
+                    for k in keys { out[k, default: 0] += (s.values[k] as? NSNumber)?.intValue ?? 0 }
+                }
+                c.resume(returning: out)
+            }
+        }
+    }
+
     // MARK: 受信
     func onPeerMessage(_ m: PeerMessage) {
         let callId = m.data["callId"] as? String

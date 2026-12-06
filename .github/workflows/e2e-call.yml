@@ -1,0 +1,60 @@
+name: E2E call test
+# エミュレータ/シミュレータ上の本物のアプリと、テスト用の相手(e2e/peer.mjs)の間で実際に通話する
+on:
+  workflow_dispatch:
+  push:
+    paths: ["e2e/**", "android/**", "ios/**", "server/**", ".github/workflows/e2e-call.yml"]
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug + test APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+      - run: cd server && npm ci && cd ../e2e && npm ci
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emulator (Android 13 = Pixel 4 と同じ版) で通話
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: ./e2e/run-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-android-logs, path: e2e-out }
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: cd server && npm ci && cd ../e2e && npm ci
+      - name: Build for simulator
+        working-directory: ios
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          brew install xcodegen && xcodegen generate
+          xcodebuild -project P2PCall.xcodeproj -scheme P2PCall -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
+          test ${PIPESTATUS[0]} -eq 0
+      - name: Simulator で通話
+        run: ./e2e/run-ios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-ios-logs, path: e2e-out }

@@ -178,6 +178,24 @@ class CallManager(
         applyVolume()
     }
 
+    /** 送受信した音声パケット数・バイト数(通話品質の確認・自動テスト用) */
+    fun statsSnapshot(cb: (Map<String, Long>) -> Unit) {
+        val pc = pc ?: return cb(emptyMap())
+        pc.getStats { report ->
+            val out = mutableMapOf<String, Long>()
+            for (s in report.statsMap.values) {
+                if (s.members["kind"] != "audio") continue
+                val keys = when (s.type) {
+                    "inbound-rtp" -> listOf("packetsReceived", "bytesReceived", "packetsLost")
+                    "outbound-rtp" -> listOf("packetsSent", "bytesSent")
+                    else -> emptyList()
+                }
+                for (k in keys) out[k] = (out[k] ?: 0L) + ((s.members[k] as? Number)?.toLong() ?: 0L)
+            }
+            cb(out)
+        }
+    }
+
     /** 通話中に届いた音量設定などを即時反映する */
     fun applyLiveSettings() {
         if (_state.value is CallState.Active) applyVolume()

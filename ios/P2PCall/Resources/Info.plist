@@ -33,6 +33,11 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>通話の音声を相手に届けるためにマイクを使います。</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
