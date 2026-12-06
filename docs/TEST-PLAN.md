@@ -9,7 +9,11 @@
 |---|---|---|
 | サーバー | 登録・相手鍵の不一致拒否・署名不正拒否・認証・中継・オフライン保存配送・不正端末の検知と通知・切断通知・ペア解除(`server/test/e2e.test.mjs`) | GitHub Actions で合格 |
 | Android | 暗号(確認コード・ペア ID・鍵導出・AES-GCM・ECDH・署名形式)が Node.js と同じ値になる(`CryptoTest.kt`) | GitHub Actions で合格 |
-| iOS | 同上(`CryptoTests.swift`) | GitHub Actions の結果を参照 |
+| iOS | 同上(`CryptoTests.swift`) | GitHub Actions で合格 |
+| 通話(Android) | Android 13 エミュレータ上の本物のアプリ ⇔ テスト用相手(`e2e/peer.mjs`)。アプリから発信・アプリへ着信の両方で接続し、双方向に音声パケットが流れる(`.github/workflows/e2e-call.yml`) | GitHub Actions で合格(2026-12-06) |
+| 通話(iOS) | iOS シミュレータ上の本物のアプリ ⇔ テスト用相手。同上 | GitHub Actions で合格(2026-12-06) |
+
+自動テストで確かめていないこと: BLE ペアリング、FCM/ntfy 通知、実際の音(マイク・スピーカー)、Android ⇔ iPhone の直接通話、モバイル回線・NAT 越え・回線切り替え(`e2e/README.md`)。
 
 ## Phase 0・1: ペアリングと基本通話(同じ Wi-Fi)
 
