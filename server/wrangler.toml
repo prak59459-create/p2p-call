@@ -1,0 +1,16 @@
+name = "p2pcall"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+
+[[durable_objects.bindings]]
+name = "PAIR"
+class_name = "PairRoom"
+
+# 無料プランでは SQLite バックエンドの Durable Object のみ利用可能
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PairRoom"]
+
+# 秘密情報は wrangler secret put で設定する(docs/SETUP.md 参照)
+#   TURN_KEY_ID / TURN_KEY_API_TOKEN      : Cloudflare Realtime TURN(任意)
+#   FCM_SERVICE_ACCOUNT                   : Firebase サービスアカウント JSON(Android 着信通知)
